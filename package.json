@@ -1,0 +1,13 @@
+{
+  "name": "trydress-atelier",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ATELIER TryDress — Luxury Editorial AI Virtual Try-On Studio (Web + Mobile PWA)",
+  "scripts": {
+    "install:frontend": "cd frontend && npm install",
+    "dev:backend": "python3 -m uvicorn backend.main:app --host 0.0.0.0 --port 8000 --reload",
+    "dev:frontend": "cd frontend && npm run dev",
+    "build": "cd frontend && npm run build",
+    "start": "python3 -m uvicorn backend.main:app --host 0.0.0.0 --port 8000"
+  }
+}

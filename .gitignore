@@ -1,0 +1,24 @@
+# Dependencies & build caches
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo
+**/__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Runtime SQLite database & user uploads
+backend/data/
+backend/uploads/
+*.db
+*.sqlite*
+
+# Packaged release archives
+releases/
+
+# Environment & OS files
+.env
+.env.*
+.DS_Store
+*.log

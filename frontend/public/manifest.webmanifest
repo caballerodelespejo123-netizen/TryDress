@@ -1,0 +1,18 @@
+{
+  "name": "ATELIER TryDress · 轻奢 AI 试衣间",
+  "short_name": "ATELIER",
+  "description": "轻奢编辑感 AI 虚拟试衣平台：导入人像与身型参数，探索热门品牌与自建衣橱，支持精修棚拍、3D 立体预览与真实环境试穿。",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7F5F1",
+  "theme_color": "#F7F5F1",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icons/atelier-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
