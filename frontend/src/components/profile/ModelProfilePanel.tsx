@@ -23,9 +23,10 @@ export const ModelProfilePanel: React.FC<ModelProfilePanelProps> = ({
 }) => {
   const faceInputRef = useRef<HTMLInputElement>(null);
   const bodyInputRef = useRef<HTMLInputElement>(null);
+  const sideInputRef = useRef<HTMLInputElement>(null);
   const saveTimerRef = useRef<number | null>(null);
 
-  const [uploading, setUploading] = useState<'face' | 'body' | null>(null);
+  const [uploading, setUploading] = useState<'face' | 'body' | 'side' | null>(null);
   const [syncState, setSyncState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [creating, setCreating] = useState(false);
 
@@ -49,14 +50,18 @@ export const ModelProfilePanel: React.FC<ModelProfilePanelProps> = ({
     }, 350);
   };
 
-  const handlePhotoUpload = async (file: File | undefined, kind: 'face' | 'body') => {
+  const handlePhotoUpload = async (file: File | undefined, kind: 'face' | 'body' | 'side') => {
     if (!file) return;
     setUploading(kind);
     try {
       const dataUrl = await fileToDataUrl(file);
       const uploaded = await api.uploadImage(dataUrl, kind === 'face' ? 'faces' : 'bodies');
       const patch =
-        kind === 'face' ? { face_image_url: uploaded.url } : { full_body_image_url: uploaded.url };
+        kind === 'face'
+          ? { face_image_url: uploaded.url }
+          : kind === 'body'
+            ? { full_body_image_url: uploaded.url }
+            : { side_body_image_url: uploaded.url };
       const saved = await api.updateProfile(activeProfile.id, patch);
       onProfileChange(saved);
       setSyncState('saved');
@@ -68,9 +73,9 @@ export const ModelProfilePanel: React.FC<ModelProfilePanelProps> = ({
     }
   };
 
-  const handleClearBodyPhoto = async () => {
+  const handleClearPhoto = async (field: 'full_body_image_url' | 'side_body_image_url') => {
     try {
-      const saved = await api.updateProfile(activeProfile.id, { full_body_image_url: '' as unknown as null });
+      const saved = await api.updateProfile(activeProfile.id, { [field]: '' as unknown as null });
       onProfileChange(saved);
     } catch {
       // ignore
@@ -143,18 +148,18 @@ export const ModelProfilePanel: React.FC<ModelProfilePanelProps> = ({
         </div>
       </div>
 
-      {/* Photo Import Cards: Face (Required/Primary) + Full Body (Optional) */}
-      <div className="grid grid-cols-2 gap-3">
+      {/* Photo Import Cards: Face + Front Full-Body + 90° Side-Profile (Optional) */}
+      <div className="grid grid-cols-3 gap-2">
         {/* Face Photo */}
-        <div className="group relative rounded-2xl p-2.5 bg-white/65 border border-stone-900/[0.08] hover:border-stone-900/20 transition-all">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] tracking-[0.14em] uppercase text-stone-500">面部人像</span>
-            <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-champagne/18 text-stone-700">核心</span>
+        <div className="group relative rounded-2xl p-2 bg-white/65 border border-stone-900/[0.08] hover:border-stone-900/20 transition-all">
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-[9.5px] tracking-[0.1em] uppercase text-stone-500">面部</span>
+            <span className="text-[8.5px] px-1.5 py-0.5 rounded-full bg-champagne/18 text-stone-700">核心</span>
           </div>
           <button
             type="button"
             onClick={() => faceInputRef.current?.click()}
-            className="relative w-full aspect-[4/5] rounded-xl overflow-hidden bg-alabaster flex items-center justify-center border border-dashed border-stone-300/80 hover:border-stone-500 transition-colors"
+            className="relative w-full aspect-[3/4] rounded-xl overflow-hidden bg-alabaster flex items-center justify-center border border-dashed border-stone-300/80 hover:border-stone-500 transition-colors"
           >
             {activeProfile.face_image_url ? (
               <>
@@ -163,21 +168,21 @@ export const ModelProfilePanel: React.FC<ModelProfilePanelProps> = ({
                   alt="用户面部人像"
                   className="w-full h-full object-cover object-top"
                 />
-                <div className="absolute inset-0 bg-stone-900/0 group-hover:bg-stone-900/25 transition-colors flex items-end justify-center pb-2.5">
-                  <span className="glass-pill px-2.5 py-1 rounded-full text-[10px] text-stone-900 opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center gap-1">
-                    <Camera className="w-3 h-3" strokeWidth={1.4} /> 更换正脸照
+                <div className="absolute inset-0 bg-stone-900/0 group-hover:bg-stone-900/25 transition-colors flex items-end justify-center pb-1.5">
+                  <span className="glass-pill px-2 py-0.5 rounded-full text-[9px] text-stone-900 opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center gap-0.5">
+                    <Camera className="w-2.5 h-2.5" strokeWidth={1.4} /> 更换
                   </span>
                 </div>
               </>
             ) : (
-              <div className="text-center px-2">
-                <User className="w-6 h-6 mx-auto text-stone-400 mb-1.5" strokeWidth={1.25} />
-                <div className="text-[11px] text-stone-600">导入清晰正面照</div>
+              <div className="text-center px-1">
+                <User className="w-4 h-4 mx-auto text-stone-400 mb-1" strokeWidth={1.25} />
+                <div className="text-[10px] text-stone-600">正脸照</div>
               </div>
             )}
             {uploading === 'face' && (
-              <div className="absolute inset-0 bg-white/75 backdrop-blur-sm flex items-center justify-center text-[11px] text-stone-700">
-                上传中…
+              <div className="absolute inset-0 bg-white/75 backdrop-blur-sm flex items-center justify-center text-[10px] text-stone-700">
+                上传…
               </div>
             )}
           </button>
@@ -190,51 +195,50 @@ export const ModelProfilePanel: React.FC<ModelProfilePanelProps> = ({
           />
         </div>
 
-        {/* Full Body Photo (Optional) */}
-        <div className="group relative rounded-2xl p-2.5 bg-white/65 border border-stone-900/[0.08] hover:border-stone-900/20 transition-all">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] tracking-[0.14em] uppercase text-stone-500">全身参考</span>
-            <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-stone-200/70 text-stone-600">可选</span>
+        {/* Front Full Body Photo (Optional) */}
+        <div className="group relative rounded-2xl p-2 bg-white/65 border border-stone-900/[0.08] hover:border-stone-900/20 transition-all">
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-[9.5px] tracking-[0.1em] uppercase text-stone-500">正身</span>
+            <span className="text-[8.5px] px-1.5 py-0.5 rounded-full bg-stone-200/70 text-stone-600">可选</span>
           </div>
           <button
             type="button"
             onClick={() => bodyInputRef.current?.click()}
-            className="relative w-full aspect-[4/5] rounded-xl overflow-hidden bg-alabaster flex items-center justify-center border border-dashed border-stone-300/80 hover:border-stone-500 transition-colors"
+            className="relative w-full aspect-[3/4] rounded-xl overflow-hidden bg-alabaster flex items-center justify-center border border-dashed border-stone-300/80 hover:border-stone-500 transition-colors"
           >
             {activeProfile.full_body_image_url ? (
               <>
                 <img
                   src={activeProfile.full_body_image_url}
-                  alt="全身参考照"
+                  alt="正面全身照"
                   className="w-full h-full object-cover object-top"
                 />
-                <div className="absolute inset-0 bg-stone-900/0 group-hover:bg-stone-900/25 transition-colors flex items-end justify-center pb-2.5">
-                  <span className="glass-pill px-2.5 py-1 rounded-full text-[10px] text-stone-900 opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center gap-1">
-                    <Upload className="w-3 h-3" strokeWidth={1.4} /> 更换全身照
+                <div className="absolute inset-0 bg-stone-900/0 group-hover:bg-stone-900/25 transition-colors flex items-end justify-center pb-1.5">
+                  <span className="glass-pill px-2 py-0.5 rounded-full text-[9px] text-stone-900 opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center gap-0.5">
+                    <Upload className="w-2.5 h-2.5" strokeWidth={1.4} /> 更换
                   </span>
                 </div>
               </>
             ) : (
-              <div className="text-center px-2">
-                <Upload className="w-5 h-5 mx-auto text-stone-400 mb-1.5" strokeWidth={1.25} />
-                <div className="text-[11px] text-stone-600">导入全身照</div>
-                <div className="text-[10px] text-stone-400 mt-0.5">不传则按参数建模</div>
+              <div className="text-center px-1">
+                <Upload className="w-4 h-4 mx-auto text-stone-400 mb-1" strokeWidth={1.25} />
+                <div className="text-[10px] text-stone-600">正面全身</div>
               </div>
             )}
             {uploading === 'body' && (
-              <div className="absolute inset-0 bg-white/75 backdrop-blur-sm flex items-center justify-center text-[11px] text-stone-700">
-                上传中…
+              <div className="absolute inset-0 bg-white/75 backdrop-blur-sm flex items-center justify-center text-[10px] text-stone-700">
+                上传…
               </div>
             )}
           </button>
           {activeProfile.full_body_image_url && (
             <button
               type="button"
-              onClick={handleClearBodyPhoto}
-              title="清除全身照（仅用面部+参数生成）"
-              className="absolute top-9 right-4 glass-pill p-1 rounded-full text-stone-600 hover:text-stone-900 opacity-0 group-hover:opacity-100 transition-opacity"
+              onClick={() => handleClearPhoto('full_body_image_url')}
+              title="清除正面全身照"
+              className="absolute top-8 right-3 glass-pill p-1 rounded-full text-stone-600 hover:text-stone-900 opacity-0 group-hover:opacity-100 transition-opacity"
             >
-              <Trash2 className="w-3 h-3" strokeWidth={1.4} />
+              <Trash2 className="w-2.5 h-2.5" strokeWidth={1.4} />
             </button>
           )}
           <input
@@ -243,6 +247,61 @@ export const ModelProfilePanel: React.FC<ModelProfilePanelProps> = ({
             accept="image/*"
             className="hidden"
             onChange={(e) => handlePhotoUpload(e.target.files?.[0], 'body')}
+          />
+        </div>
+
+        {/* 90° Side Profile Photo (Optional) */}
+        <div className="group relative rounded-2xl p-2 bg-white/65 border border-stone-900/[0.08] hover:border-stone-900/20 transition-all">
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-[9.5px] tracking-[0.1em] uppercase text-stone-500">侧身</span>
+            <span className="text-[8.5px] px-1.5 py-0.5 rounded-full bg-stone-200/70 text-stone-600">90°</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => sideInputRef.current?.click()}
+            className="relative w-full aspect-[3/4] rounded-xl overflow-hidden bg-alabaster flex items-center justify-center border border-dashed border-stone-300/80 hover:border-stone-500 transition-colors"
+          >
+            {activeProfile.side_body_image_url ? (
+              <>
+                <img
+                  src={activeProfile.side_body_image_url}
+                  alt="侧面全身照"
+                  className="w-full h-full object-cover object-top"
+                />
+                <div className="absolute inset-0 bg-stone-900/0 group-hover:bg-stone-900/25 transition-colors flex items-end justify-center pb-1.5">
+                  <span className="glass-pill px-2 py-0.5 rounded-full text-[9px] text-stone-900 opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center gap-0.5">
+                    <Upload className="w-2.5 h-2.5" strokeWidth={1.4} /> 更换
+                  </span>
+                </div>
+              </>
+            ) : (
+              <div className="text-center px-1">
+                <Upload className="w-4 h-4 mx-auto text-stone-400 mb-1" strokeWidth={1.25} />
+                <div className="text-[10px] text-stone-600">侧面照</div>
+              </div>
+            )}
+            {uploading === 'side' && (
+              <div className="absolute inset-0 bg-white/75 backdrop-blur-sm flex items-center justify-center text-[10px] text-stone-700">
+                上传…
+              </div>
+            )}
+          </button>
+          {activeProfile.side_body_image_url && (
+            <button
+              type="button"
+              onClick={() => handleClearPhoto('side_body_image_url')}
+              title="清除侧面照"
+              className="absolute top-8 right-3 glass-pill p-1 rounded-full text-stone-600 hover:text-stone-900 opacity-0 group-hover:opacity-100 transition-opacity"
+            >
+              <Trash2 className="w-2.5 h-2.5" strokeWidth={1.4} />
+            </button>
+          )}
+          <input
+            ref={sideInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => handlePhotoUpload(e.target.files?.[0], 'side')}
           />
         </div>
       </div>

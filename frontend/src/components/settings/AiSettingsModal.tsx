@@ -22,7 +22,7 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({
   const [tryonBaseUrl, setTryonBaseUrl] = useState('');
   const [tryonModel, setTryonModel] = useState('gemini-2.5-flash-image-preview');
 
-  const [model3dProvider, setModel3dProvider] = useState<AiSettings['model3d_provider']>('parametric_3d');
+  const [model3dProvider, setModel3dProvider] = useState<AiSettings['model3d_provider']>('atelier_3dgs');
   const [model3dApiKey, setModel3dApiKey] = useState('');
   const [model3dBaseUrl, setModel3dBaseUrl] = useState('');
   const [autoFallback, setAutoFallback] = useState(true);
@@ -83,10 +83,12 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {(
               [
-                { id: 'local_studio', label: '本地混合引擎', sub: '零 Key 立即体验' },
-                { id: 'gemini', label: 'Google Gemini', sub: '多图原生生图' },
-                { id: 'openai', label: 'OpenAI Image', sub: 'gpt-image-1' },
-                { id: 'custom_webhook', label: 'ComfyUI / Webhook', sub: '本地或自建端点' },
+                { id: 'local_studio', label: '本机轮廓贴合', sub: '无 GPU 零 Key 运行' },
+                { id: 'gemini', label: 'Google Gemini', sub: '多图+生活实拍直出' },
+                { id: 'fashn', label: 'FASHN AI VTON', sub: '专业服装物理试穿' },
+                { id: 'replicate', label: 'Replicate VTON', sub: 'IDM-VTON / CatVTON' },
+                { id: 'openai', label: 'OpenAI Edits', sub: 'gpt-image-1 传图试穿' },
+                { id: 'custom_webhook', label: 'ComfyUI / Webhook', sub: '本地或自建 GPU 节点' },
               ] as const
             ).map((opt) => (
               <button
@@ -94,8 +96,9 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({
                 type="button"
                 onClick={() => {
                   setTryonProvider(opt.id);
-                  if (opt.id === 'gemini' && !tryonModel) setTryonModel('gemini-2.5-flash-image-preview');
+                  if (opt.id === 'gemini') setTryonModel('gemini-2.5-flash-image-preview');
                   if (opt.id === 'openai') setTryonModel('gpt-image-1');
+                  if (opt.id === 'replicate') setTryonModel('cuuupid/idm-vton');
                 }}
                 className={`p-2.5 rounded-xl border text-left transition-all ${
                   tryonProvider === opt.id
@@ -163,14 +166,15 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({
           )}
         </div>
 
-        {/* 3D Preview Engine Section */}
+        {/* 3D Gaussian Splatting Engine Section */}
         <div className="space-y-3 p-4 rounded-2xl bg-white/60 border border-stone-900/[0.08]">
-          <div className="text-xs font-medium text-stone-900">3D 模型预览引擎</div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="text-xs font-medium text-stone-900">3D 高斯泼溅（3DGS）人物重建引擎</div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {(
               [
-                { id: 'parametric_3d', label: '内置实时 3D 人台', sub: 'Three.js 按三围与穿搭瞬时建模' },
-                { id: 'custom_3d', label: '云端图生 3D (GLB)', sub: '对接 Tripo3D / Meshy / 自定义服务' },
+                { id: 'atelier_3dgs', label: '本机 3DGS 重建', sub: '60k 写实人物高斯核' },
+                { id: 'replicate_lgm', label: 'Replicate LGM', sub: '单图多视角神经 3DGS' },
+                { id: 'custom_3d', label: '自定义 3DGS 节点', sub: '支持 .splat / .ply' },
               ] as const
             ).map((opt) => (
               <button
@@ -191,20 +195,24 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({
             ))}
           </div>
 
-          {model3dProvider !== 'parametric_3d' && (
+          {model3dProvider !== 'atelier_3dgs' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
               <input
                 type="url"
                 value={model3dBaseUrl}
                 onChange={(e) => setModel3dBaseUrl(e.target.value)}
-                placeholder="3D 服务端点 (返回 .glb)"
+                placeholder={
+                  model3dProvider === 'replicate_lgm'
+                    ? '留空使用 Replicate 官方端点'
+                    : '3DGS 服务端点 (返回 .splat / .ply)'
+                }
                 className="w-full px-3 py-2 rounded-xl bg-white/85 border border-stone-900/12 text-xs text-stone-900 focus:outline-none"
               />
               <input
                 type="password"
                 value={model3dApiKey}
                 onChange={(e) => setModel3dApiKey(e.target.value)}
-                placeholder={settings?.has_model3d_key ? '已保存密钥（留空不变）' : '3D 服务 API Key'}
+                placeholder={settings?.has_model3d_key ? '已保存密钥（留空不变）' : 'Replicate / 3DGS API Key'}
                 className="w-full px-3 py-2 rounded-xl bg-white/85 border border-stone-900/12 text-xs text-stone-900 focus:outline-none"
               />
             </div>

@@ -28,6 +28,7 @@ export interface ModelProfile {
   body_shape: BodyShape;
   face_image_url: string | null;
   full_body_image_url: string | null;
+  side_body_image_url: string | null;
   is_default: boolean;
   created_at: string;
   updated_at: string;
@@ -69,6 +70,7 @@ export interface Garment {
 export type TryOnMode = 'editorial' | 'realistic';
 export type StageViewMode = 'editorial' | '3d' | 'realistic';
 export type FramingMode = 'full' | 'half';
+export type ViewAngle = 'front' | 'side' | 'dual';
 
 export interface GarmentSnapshot {
   id: string;
@@ -94,17 +96,14 @@ export interface Model3DLayer {
 
 export interface Model3DMeta {
   engine?: string;
+  format?: string;
+  multiview_fused?: boolean;
+  splat_url?: string;
   glb_url?: string;
-  height_cm?: number;
-  weight_kg?: number;
-  bust_cm?: number;
-  waist_cm?: number;
-  hip_cm?: number;
-  shoulder_cm?: number;
-  gender?: Gender;
-  skin_tone?: SkinTone;
-  lighting_preset?: string;
-  garment_layers?: Model3DLayer[];
+  gaussian_count?: number;
+  file_size_kb?: number;
+  height_m?: number;
+  error?: string;
 }
 
 export interface TryOnSession {
@@ -112,12 +111,15 @@ export interface TryOnSession {
   profile_id: string;
   mode: TryOnMode;
   framing: FramingMode;
+  view_angle: ViewAngle;
   lighting_preset: string;
   scene_preset: string;
   garment_ids: string[];
   garments_snapshot: GarmentSnapshot[];
   result_image_url: string;
+  side_result_image_url?: string | null;
   comparison_base_url: string;
+  side_comparison_base_url?: string | null;
   model_3d_url: string | null;
   model_3d_meta: Model3DMeta;
   provider_used: string;
@@ -133,7 +135,7 @@ export interface AiSettings {
   tryon_key_masked: string;
   tryon_base_url: string;
   tryon_model: string;
-  model3d_provider: 'parametric_3d' | 'tripo3d' | 'meshy' | 'custom_3d';
+  model3d_provider: 'atelier_3dgs' | 'replicate_lgm' | 'tripo3d' | 'custom_3d';
   has_model3d_key: boolean;
   model3d_key_masked: string;
   model3d_base_url: string;

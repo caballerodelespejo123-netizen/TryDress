@@ -7,6 +7,7 @@ import type {
   ModelProfile,
   TryOnMode,
   TryOnSession,
+  ViewAngle,
 } from '../types';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -96,6 +97,7 @@ export const api = {
     garment_ids: string[];
     mode: TryOnMode;
     framing: FramingMode;
+    view_angle: ViewAngle;
     lighting_preset: string;
     scene_preset: string;
     generate_3d: boolean;
@@ -106,6 +108,21 @@ export const api = {
     request<TryOnSession>(`/api/tryon/sessions/${id}/favorite`, { method: 'POST' }),
   deleteSession: (id: string) =>
     request<{ deleted: boolean }>(`/api/tryon/sessions/${id}`, { method: 'DELETE' }),
+
+  // 3D Gaussian Splatting on-demand reconstruction
+  reconstruct3dgs: (payload: {
+    profile_id: string;
+    image_url?: string;
+    side_image_url?: string;
+    garment_ids?: string[];
+  }) =>
+    request<{
+      splat_url: string;
+      gaussian_count: number;
+      file_size_kb?: number;
+      engine: string;
+      multiview_fused?: boolean;
+    }>('/api/reconstruct-3dgs', { method: 'POST', body: JSON.stringify(payload) }),
 
   // Settings
   getSettings: () => request<AiSettings>('/api/settings'),

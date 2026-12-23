@@ -31,6 +31,7 @@ class ModelProfileBase(BaseModel):
     body_shape: Literal["hourglass", "pear", "rectangle", "inverted_triangle", "athletic"] = "rectangle"
     face_image_url: Optional[str] = None
     full_body_image_url: Optional[str] = None
+    side_body_image_url: Optional[str] = None
 
 
 class ModelProfileCreate(ModelProfileBase):
@@ -51,6 +52,7 @@ class ModelProfileUpdate(BaseModel):
     body_shape: Optional[Literal["hourglass", "pear", "rectangle", "inverted_triangle", "athletic"]] = None
     face_image_url: Optional[str] = None
     full_body_image_url: Optional[str] = None
+    side_body_image_url: Optional[str] = None
 
 
 class ModelProfile(ModelProfileBase):
@@ -130,8 +132,9 @@ class TryOnRequest(BaseModel):
     garment_ids: List[str] = Field(..., min_length=1)
     mode: Literal["editorial", "realistic"] = "editorial"
     framing: Literal["full", "half"] = "full"
+    view_angle: Literal["front", "side", "dual"] = "dual"
     lighting_preset: str = "gallery_soft"
-    scene_preset: str = "paris_cafe"
+    scene_preset: str = "home_bedroom"
     generate_3d: bool = False
     custom_prompt: Optional[str] = None
 
@@ -141,12 +144,15 @@ class TryOnSession(BaseModel):
     profile_id: str
     mode: Literal["editorial", "realistic"]
     framing: Literal["full", "half"]
+    view_angle: Literal["front", "side", "dual"] = "dual"
     lighting_preset: str
     scene_preset: str
     garment_ids: List[str]
     garments_snapshot: List[Dict[str, Any]]
     result_image_url: str
+    side_result_image_url: Optional[str] = None
     comparison_base_url: str
+    side_comparison_base_url: Optional[str] = None
     model_3d_url: Optional[str] = None
     model_3d_meta: Dict[str, Any] = Field(default_factory=dict)
     provider_used: str
@@ -161,7 +167,7 @@ class AiSettingsUpdate(BaseModel):
     tryon_api_key: Optional[str] = None
     tryon_base_url: Optional[str] = None
     tryon_model: Optional[str] = None
-    model3d_provider: Literal["parametric_3d", "tripo3d", "meshy", "custom_3d"] = "parametric_3d"
+    model3d_provider: Literal["atelier_3dgs", "replicate_lgm", "tripo3d", "custom_3d"] = "atelier_3dgs"
     model3d_api_key: Optional[str] = None
     model3d_base_url: Optional[str] = None
     auto_fallback_demo: bool = True

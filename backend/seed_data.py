@@ -16,6 +16,7 @@ SEED_PROFILES = [
         "body_shape": "hourglass",
         "face_image_url": "/assets/models/model_female_full.jpg",
         "full_body_image_url": "/assets/models/model_female_full.jpg",
+        "side_body_image_url": "/assets/models/model_female_side.jpg",
         "is_default": 1,
     },
     {
@@ -33,6 +34,7 @@ SEED_PROFILES = [
         "body_shape": "athletic",
         "face_image_url": "/assets/models/model_male_full.jpg",
         "full_body_image_url": "/assets/models/model_male_full.jpg",
+        "side_body_image_url": "/assets/models/model_male_side.jpg",
         "is_default": 0,
     },
 ]

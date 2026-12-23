@@ -17,7 +17,7 @@ FRONTEND_DIST_DIR = BASE_DIR.parent / "frontend" / "dist"
 
 
 def ensure_upload_dirs() -> None:
-    for sub in ("faces", "bodies", "garments", "renders", "models3d"):
+    for sub in ("faces", "bodies", "garments", "renders", "models3d", "splats"):
         (UPLOADS_DIR / sub).mkdir(parents=True, exist_ok=True)
 
 

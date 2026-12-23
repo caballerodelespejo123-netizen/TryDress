@@ -15,6 +15,7 @@ import type {
   ModelProfile,
   StageViewMode,
   TryOnSession,
+  ViewAngle,
 } from './types';
 import { api } from './api/client';
 import { GlassButton } from './components/ui/GlassPrimitives';
@@ -46,8 +47,9 @@ export function App() {
 
   const [stageMode, setStageMode] = useState<StageViewMode>('editorial');
   const [framing, setFraming] = useState<FramingMode>('full');
+  const [viewAngle, setViewAngle] = useState<ViewAngle>('dual');
   const [lightingPreset, setLightingPreset] = useState('gallery_soft');
-  const [scenePreset, setScenePreset] = useState('paris_cafe');
+  const [scenePreset, setScenePreset] = useState('home_bedroom');
 
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
@@ -197,6 +199,7 @@ export function App() {
         garment_ids: selectedGarmentIds,
         mode: apiMode,
         framing,
+        view_angle: viewAngle,
         lighting_preset: lightingPreset,
         scene_preset: scenePreset,
         generate_3d: stageMode === '3d' || apiMode === 'editorial',
@@ -395,11 +398,13 @@ export function App() {
                 activeSession={activeSession}
                 stageMode={stageMode}
                 framing={framing}
+                viewAngle={viewAngle}
                 lightingPreset={lightingPreset}
                 scenePreset={scenePreset}
                 generating={generating}
                 onStageModeChange={setStageMode}
                 onFramingChange={setFraming}
+                onViewAngleChange={setViewAngle}
                 onLightingChange={setLightingPreset}
                 onSceneChange={setScenePreset}
                 onRemoveGarment={(id) => setSelectedGarmentIds((prev) => prev.filter((x) => x !== id))}
@@ -437,11 +442,13 @@ export function App() {
                 activeSession={activeSession}
                 stageMode={stageMode}
                 framing={framing}
+                viewAngle={viewAngle}
                 lightingPreset={lightingPreset}
                 scenePreset={scenePreset}
                 generating={generating}
                 onStageModeChange={setStageMode}
                 onFramingChange={setFraming}
+                onViewAngleChange={setViewAngle}
                 onLightingChange={setLightingPreset}
                 onSceneChange={setScenePreset}
                 onRemoveGarment={(id) => setSelectedGarmentIds((prev) => prev.filter((x) => x !== id))}

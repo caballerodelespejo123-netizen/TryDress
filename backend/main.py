@@ -29,6 +29,7 @@ from backend.models import (
     UploadImageResponse,
 )
 from backend.services.ai_providers import generate_tryon
+from backend.services.gaussian_splat import reconstruct_3dgs_from_image
 from backend.services.storage import (
     FRONTEND_DIST_DIR,
     UPLOADS_DIR,
@@ -196,6 +197,7 @@ async def api_generate_tryon(payload: TryOnRequest) -> Dict[str, Any]:
             lighting_preset=payload.lighting_preset,
             scene_preset=payload.scene_preset,
             generate_3d=payload.generate_3d,
+            view_angle=payload.view_angle,
             custom_prompt=payload.custom_prompt,
         )
     except Exception as exc:
@@ -206,6 +208,7 @@ async def api_generate_tryon(payload: TryOnRequest) -> Dict[str, Any]:
             "profile_id": payload.profile_id,
             "mode": payload.mode,
             "framing": payload.framing,
+            "view_angle": payload.view_angle,
             "lighting_preset": payload.lighting_preset,
             "scene_preset": payload.scene_preset,
             "garment_ids": [g["id"] for g in garments],
@@ -223,7 +226,9 @@ async def api_generate_tryon(payload: TryOnRequest) -> Dict[str, Any]:
                 for g in garments
             ],
             "result_image_url": gen["result_image_url"],
+            "side_result_image_url": gen.get("side_result_image_url"),
             "comparison_base_url": gen["comparison_base_url"],
+            "side_comparison_base_url": gen.get("side_comparison_base_url"),
             "model_3d_url": gen["model_3d_url"],
             "model_3d_meta": gen["model_3d_meta"],
             "provider_used": gen["provider_used"],
@@ -253,6 +258,61 @@ def api_delete_session(session_id: str) -> Dict[str, Any]:
     if not ok:
         raise HTTPException(status_code=404, detail="Lookbook 记录不存在")
     return {"deleted": True, "id": session_id}
+
+
+class Reconstruct3DGSRequest(BaseModel):
+    profile_id: str
+    image_url: Optional[str] = None
+    side_image_url: Optional[str] = None
+    garment_ids: List[str] = []
+
+
+@app.post("/api/reconstruct-3dgs")
+def api_reconstruct_3dgs(payload: Reconstruct3DGSRequest) -> Dict[str, Any]:
+    profile = db.get_profile(payload.profile_id)
+    if not profile:
+        raise HTTPException(status_code=404, detail="未找到模特档案")
+
+    source_url = payload.image_url
+    side_url = payload.side_image_url
+    front_mask = None
+    side_mask = None
+    if not source_url and payload.garment_ids:
+        from backend.services.image_studio import render_local_tryon_single_view
+
+        garments = db.get_garments_by_ids(payload.garment_ids)
+        if garments:
+            _, front_studio, _, front_mask = render_local_tryon_single_view(
+                profile=profile, garments=garments, view="front", mode="editorial", framing="full", lighting_preset="gallery_soft"
+            )
+            _, side_studio, _, side_mask = render_local_tryon_single_view(
+                profile=profile, garments=garments, view="side", mode="editorial", framing="full", lighting_preset="gallery_soft"
+            )
+            source_url = front_studio
+            side_url = side_studio
+
+    if not source_url:
+        is_male = profile.get("gender") == "male"
+        source_url = (
+            profile.get("full_body_image_url")
+            or profile.get("face_image_url")
+            or ("/assets/models/model_male_full.jpg" if is_male else "/assets/models/model_female_full.jpg")
+        )
+        side_url = side_url or profile.get("side_body_image_url") or (
+            "/assets/models/model_male_side.jpg" if is_male else "/assets/models/model_female_side.jpg"
+        )
+
+    try:
+        return reconstruct_3dgs_from_image(
+            image_url=source_url,
+            profile=profile,
+            target_gaussians=66000,
+            foreground_mask_override=front_mask,
+            side_image_url=side_url,
+            side_mask_override=side_mask,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"3D 高斯泼溅重建失败: {exc}")
 
 
 # --- AI Settings ---

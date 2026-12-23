@@ -46,6 +46,7 @@ def init_db() -> None:
                 body_shape TEXT NOT NULL DEFAULT 'rectangle',
                 face_image_url TEXT,
                 full_body_image_url TEXT,
+                side_body_image_url TEXT,
                 is_default INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
@@ -88,12 +89,15 @@ def init_db() -> None:
                 profile_id TEXT NOT NULL,
                 mode TEXT NOT NULL,
                 framing TEXT NOT NULL,
+                view_angle TEXT NOT NULL DEFAULT 'dual',
                 lighting_preset TEXT NOT NULL,
                 scene_preset TEXT NOT NULL,
                 garment_ids TEXT NOT NULL,
                 garments_snapshot TEXT NOT NULL,
                 result_image_url TEXT NOT NULL,
+                side_result_image_url TEXT,
                 comparison_base_url TEXT NOT NULL,
+                side_comparison_base_url TEXT,
                 model_3d_url TEXT,
                 model_3d_meta TEXT NOT NULL DEFAULT '{}',
                 provider_used TEXT NOT NULL,
@@ -112,6 +116,25 @@ def init_db() -> None:
 
         now = utc_now_iso()
 
+        # Safe schema migrations for existing SQLite databases
+        prof_cols = {r["name"] for r in conn.execute("PRAGMA table_info(profiles)").fetchall()}
+        if "side_body_image_url" not in prof_cols:
+            conn.execute("ALTER TABLE profiles ADD COLUMN side_body_image_url TEXT")
+            conn.execute(
+                "UPDATE profiles SET side_body_image_url = '/assets/models/model_female_side.jpg' WHERE id = 'profile-default-female'"
+            )
+            conn.execute(
+                "UPDATE profiles SET side_body_image_url = '/assets/models/model_male_side.jpg' WHERE id = 'profile-default-male'"
+            )
+
+        sess_cols = {r["name"] for r in conn.execute("PRAGMA table_info(tryon_sessions)").fetchall()}
+        if "view_angle" not in sess_cols:
+            conn.execute("ALTER TABLE tryon_sessions ADD COLUMN view_angle TEXT NOT NULL DEFAULT 'front'")
+        if "side_result_image_url" not in sess_cols:
+            conn.execute("ALTER TABLE tryon_sessions ADD COLUMN side_result_image_url TEXT")
+        if "side_comparison_base_url" not in sess_cols:
+            conn.execute("ALTER TABLE tryon_sessions ADD COLUMN side_comparison_base_url TEXT")
+
         # Seed profiles if empty
         if conn.execute("SELECT COUNT(*) FROM profiles").fetchone()[0] == 0:
             for p in SEED_PROFILES:
@@ -120,15 +143,15 @@ def init_db() -> None:
                     INSERT INTO profiles (
                         id, name, gender, height_cm, weight_kg, bust_cm, waist_cm, hip_cm,
                         shoulder_cm, shoe_size_eu, skin_tone, body_shape,
-                        face_image_url, full_body_image_url, is_default, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        face_image_url, full_body_image_url, side_body_image_url, is_default, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         p["id"], p["name"], p["gender"], p["height_cm"], p["weight_kg"],
                         p["bust_cm"], p["waist_cm"], p["hip_cm"], p["shoulder_cm"],
                         p["shoe_size_eu"], p["skin_tone"], p["body_shape"],
-                        p["face_image_url"], p["full_body_image_url"], p["is_default"],
-                        now, now,
+                        p["face_image_url"], p["full_body_image_url"], p.get("side_body_image_url"),
+                        p["is_default"], now, now,
                     ),
                 )
 
@@ -173,7 +196,7 @@ def init_db() -> None:
             "tryon_api_key": "",
             "tryon_base_url": "",
             "tryon_model": "gemini-2.5-flash-image-preview",
-            "model3d_provider": "parametric_3d",
+            "model3d_provider": "atelier_3dgs",
             "model3d_api_key": "",
             "model3d_base_url": "",
             "auto_fallback_demo": "true",
@@ -183,6 +206,10 @@ def init_db() -> None:
                 "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)",
                 (k, v),
             )
+        # Migrate legacy parametric_3d setting to atelier_3dgs
+        conn.execute(
+            "UPDATE settings SET value = 'atelier_3dgs' WHERE key = 'model3d_provider' AND value = 'parametric_3d'"
+        )
 
         conn.commit()
     finally:
@@ -223,14 +250,15 @@ def create_profile(payload: Dict[str, Any]) -> Dict[str, Any]:
             INSERT INTO profiles (
                 id, name, gender, height_cm, weight_kg, bust_cm, waist_cm, hip_cm,
                 shoulder_cm, shoe_size_eu, skin_tone, body_shape,
-                face_image_url, full_body_image_url, is_default, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+                face_image_url, full_body_image_url, side_body_image_url, is_default, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
             """,
             (
                 pid, payload["name"], payload["gender"], payload["height_cm"], payload["weight_kg"],
                 payload["bust_cm"], payload["waist_cm"], payload["hip_cm"], payload["shoulder_cm"],
                 payload["shoe_size_eu"], payload["skin_tone"], payload["body_shape"],
-                payload.get("face_image_url"), payload.get("full_body_image_url"), now, now,
+                payload.get("face_image_url"), payload.get("full_body_image_url"),
+                payload.get("side_body_image_url"), now, now,
             ),
         )
         conn.commit()
@@ -249,11 +277,11 @@ def update_profile(profile_id: str, updates: Dict[str, Any]) -> Optional[Dict[st
         allowed = {
             "name", "gender", "height_cm", "weight_kg", "bust_cm", "waist_cm", "hip_cm",
             "shoulder_cm", "shoe_size_eu", "skin_tone", "body_shape",
-            "face_image_url", "full_body_image_url",
+            "face_image_url", "full_body_image_url", "side_body_image_url",
         }
         fields = {k: v for k, v in updates.items() if k in allowed and v is not None}
-        # Allow explicitly clearing full_body_image_url if empty string passed
-        for img_key in ("face_image_url", "full_body_image_url"):
+        # Allow explicitly clearing photo fields if empty string passed
+        for img_key in ("face_image_url", "full_body_image_url", "side_body_image_url"):
             if img_key in updates and updates[img_key] == "":
                 fields[img_key] = None
         fields["updated_at"] = utc_now_iso()
@@ -468,18 +496,21 @@ def create_tryon_session(payload: Dict[str, Any]) -> Dict[str, Any]:
         conn.execute(
             """
             INSERT INTO tryon_sessions (
-                id, profile_id, mode, framing, lighting_preset, scene_preset,
-                garment_ids, garments_snapshot, result_image_url, comparison_base_url,
+                id, profile_id, mode, framing, view_angle, lighting_preset, scene_preset,
+                garment_ids, garments_snapshot, result_image_url, side_result_image_url,
+                comparison_base_url, side_comparison_base_url,
                 model_3d_url, model_3d_meta, provider_used, prompt_used, ai_notes,
                 is_favorite, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
             """,
             (
                 sid, payload["profile_id"], payload["mode"], payload["framing"],
+                payload.get("view_angle", "dual"),
                 payload["lighting_preset"], payload["scene_preset"],
                 json.dumps(payload["garment_ids"], ensure_ascii=False),
                 json.dumps(payload["garments_snapshot"], ensure_ascii=False),
-                payload["result_image_url"], payload["comparison_base_url"],
+                payload["result_image_url"], payload.get("side_result_image_url"),
+                payload["comparison_base_url"], payload.get("side_comparison_base_url"),
                 payload.get("model_3d_url"),
                 json.dumps(payload.get("model_3d_meta", {}), ensure_ascii=False),
                 payload["provider_used"], payload["prompt_used"],
